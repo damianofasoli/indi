@@ -2473,21 +2473,28 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
             for (auto &wvs :trackModeSw) {
                 j++;
                 if ( (raRate==0.0 && wvs.isNameMatch("TRACK_SIDEREAL")) || (raRate!=0.0 && wvs.isNameMatch("TRACK_CUSTOM")) ) {
-        
-                    // // disable tracking, if active
-                    // bool trackingWasActive = false;            
-                    // auto trackState = m_Device.getSwitch("TELESCOPE_TRACK_STATE");
-                    // if (trackState)
-                    // {
-                    //     if (trackState[0].getState()==ISS_ON) trackingWasActive=true;
-                    //     if (trackingWasActive) {
-                    //         INDI::PropertySwitch switchProperty(trackState);
-                    //         switchProperty.reset();
-                    //         switchProperty[1].setState(ISS_ON);
-                    //         // Request to send the switch to the device
-                    //         requestNewSwitch (switchProperty);
-                    //     }
-                    // }
+                    
+                    double raRate1 = 15.041067 - 15.0 * raRate; 
+                    
+                    // disable tracking, if active
+                    bool trackingWasActive = false;     
+                    auto trackState = m_Device.getSwitch("TELESCOPE_TRACK_STATE");
+                    if (trackState) {
+                        std::lock_guard<std::mutex> lock(m_Mutex);
+                        if ( !m_RigthAscesionRateSignInitDone || std::signbit(raRate1) != m_RightAscensionRateSign ) 
+                        //if ( !m_RigthAscesionRateSignInitDone || true ) 
+                        {
+                            if (trackState[0].getState()==ISS_ON) trackingWasActive=true;
+                            if (trackingWasActive) {
+                                INDI::PropertySwitch switchProperty(trackState);
+                                switchProperty.reset();
+                                switchProperty[1].setState(ISS_ON);
+                                // Request to send the switch to the device
+                                requestNewSwitch (switchProperty);
+                                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                            }
+                        } 
+                    }       
 
                     if (doSetCustomTrack) {
                         INDI::PropertySwitch switchProperty(trackModeSw);
@@ -2496,7 +2503,6 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
                         requestNewSwitch(switchProperty);
                     }
 
-                    double raRate1 = 15.041067 - 15.0 * raRate; 
                     auto trackRate = m_Device.getNumber("TELESCOPE_TRACK_RATE");
                     if (trackRate)
                     {
@@ -2509,18 +2515,29 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
                         // Request to send the rate to the device
                         requestNewNumber(numberProperty);
                         
-                        // Update the member variable
-                        m_RightAscensionRate = raRate1;
-                        m_RightAscensionRateAlpaca = raRate;
+                        // enable tracking, if it was disabled before
+                        if (trackState && trackingWasActive) {
+                            INDI::PropertySwitch switchProperty(trackState);
+                            switchProperty.reset();
+                            switchProperty[0].setState(ISS_ON);
+                            // Request to send the switch to the device
+                            requestNewSwitch(switchProperty);
+                            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                            // Request to send again the rate to the device, after tracking reenabled
+                            requestNewNumber(numberProperty);                            
+                        } 
+                        
+                        // Update the member variable (keep Indi value here)
+                        {
+                            std::lock_guard<std::mutex> lock(m_Mutex);
+                            m_RightAscensionRate = raRate1;
+                            m_RightAscensionRateAlpaca = raRate;
+                            if (raRate1 != 0.0) {
+                                m_RightAscensionRateSign = std::signbit(raRate1);
+                                m_RigthAscesionRateSignInitDone = true;
+                            }
+                        }
 
-                        // // enable tracking, if it was disabled before
-                        // if (trackState && trackingWasActive) {
-                        //     INDI::PropertySwitch switchProperty(trackState);
-                        //     switchProperty.reset();
-                        //     switchProperty[0].setState(ISS_ON);
-                        //     // Request to send the switch to the device
-                        //     requestNewSwitch(switchProperty);
-                        // }                        
                         success = true;
                         break;
                     }
@@ -2591,13 +2608,6 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
             for (auto &wvs :trackModeSw) {
                 j++;
                 if (wvs.isNameMatch("TRACK_CUSTOM")) {
-                  
-                    if (doSetCustomTrack) {
-                        INDI::PropertySwitch switchProperty(trackModeSw);
-                        switchProperty.reset();
-                        switchProperty[j].setState(ISS_ON);
-                        requestNewSwitch(switchProperty);
-                    }
 
                     // detect PIER side and also change sign when PIER side is WEST
                     double sign=1.0; 
@@ -2611,8 +2621,35 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
                                 }
                         }
                     }                    
-
                     double decRate1 = sign * decRate;
+
+                    // disable tracking, if active
+                    bool trackingWasActive = false;            
+                    auto trackState = m_Device.getSwitch("TELESCOPE_TRACK_STATE");
+                    if (trackState) {
+                        std::lock_guard<std::mutex> lock(m_Mutex);
+                        if ( !m_DeclinationRateSignInitDone || std::signbit(decRate1)!=m_DeclinationRateSign ) 
+                        //if ( !m_DeclinationRateSignInitDone || true ) 
+                        {
+                            if (trackState[0].getState()==ISS_ON) trackingWasActive=true;
+                            if (trackingWasActive) {
+                                INDI::PropertySwitch switchProperty(trackState);
+                                switchProperty.reset();
+                                switchProperty[1].setState(ISS_ON);
+                                // Request to send the switch to the device
+                                requestNewSwitch (switchProperty);
+                                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                            }
+                        }
+                    }
+                    
+                    if (doSetCustomTrack) {
+                        INDI::PropertySwitch switchProperty(trackModeSw);
+                        switchProperty.reset();
+                        switchProperty[j].setState(ISS_ON);
+                        requestNewSwitch(switchProperty);
+                    }
+
                     auto trackRate = m_Device.getNumber("TELESCOPE_TRACK_RATE");
                     if (trackRate)
                     {
@@ -2625,9 +2662,29 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
                         // Request to send the rate to the device
                         requestNewNumber(numberProperty);
 
+                        // enable tracking, if it was disabled before
+                        if (trackState && trackingWasActive) {
+                            INDI::PropertySwitch switchProperty(trackState);
+                            switchProperty.reset();
+                            switchProperty[0].setState(ISS_ON);
+                            // Request to send the switch to the device
+                            requestNewSwitch(switchProperty);
+                            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                            // Request to send again the rate to the device, after tracking reenabled
+                            requestNewNumber(numberProperty);                            
+                        } 
+
                         // Update the member variable (keep Indi value here)
-                        m_DeclinationRate = decRate1;
-                        m_DeclinationRateAlpaca = decRate;
+                        {
+                            std::lock_guard<std::mutex> lock(m_Mutex);
+                            m_DeclinationRate = decRate1;
+                            m_DeclinationRateAlpaca = decRate;
+                            if (decRate1 != 0.0) {
+                                m_RightAscensionRateSign = std::signbit(decRate1);
+                                m_DeclinationRateSignInitDone=true;
+                            }
+                        }
+
                         success = true;
                         break;
                     }

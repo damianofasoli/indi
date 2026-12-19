@@ -192,6 +192,8 @@ class TelescopeBridge : public IDeviceBridge
         bool m_IsTargetRASet {false};
         bool m_IsTargetDecSet {false};        
         double m_RightAscensionRate {0}, m_DeclinationRate {0};
+        bool m_RightAscensionRateSign, m_DeclinationRateSign; // to be set when m_RightAscensionRate and m_DeclinationRate change with no zero values
+        bool m_RigthAscesionRateSignInitDone {false}, m_DeclinationRateSignInitDone {false};
         double m_RightAscensionRateAlpaca {0.0}, m_DeclinationRateAlpaca {0.0};
         bool m_IsTracking {false};
         bool m_IsParked {false};
