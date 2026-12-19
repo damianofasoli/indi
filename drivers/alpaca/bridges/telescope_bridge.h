@@ -135,6 +135,7 @@ class TelescopeBridge : public IDeviceBridge
         void handleSetGuideRates(const httplib::Request &req, httplib::Response &res);
         void handleSetPark(const httplib::Request &req, httplib::Response &res);
         void handleSetRightAscensionRate(const httplib::Request &req, httplib::Response &res);
+        void waitForTrackingCompleted(bool tracking);
         void handleSetTracking(const httplib::Request &req, httplib::Response &res);
         void handleSetUTCDate(const httplib::Request &req, httplib::Response &res);
         void handleSlewToAltAz(const httplib::Request &req, httplib::Response &res);

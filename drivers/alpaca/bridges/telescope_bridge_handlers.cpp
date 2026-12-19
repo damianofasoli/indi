@@ -2490,7 +2490,7 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
                                 switchProperty[1].setState(ISS_ON);
                                 // Request to send the switch to the device
                                 requestNewSwitch (switchProperty);
-                                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                                waitForTrackingCompleted(false);
                             }
                         } 
                     }       
@@ -2521,7 +2521,7 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
                             switchProperty[0].setState(ISS_ON);
                             // Request to send the switch to the device
                             requestNewSwitch(switchProperty);
-                            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                            waitForTrackingCompleted(true);
                             // Request to send again the rate to the device, after tracking reenabled
                             requestNewNumber(numberProperty);                            
                         } 
@@ -2553,6 +2553,35 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
     }
 
     sendResponseStatus(res, success, success ? "" : "Failed to set right ascension rate");
+}
+
+void TelescopeBridge::waitForTrackingCompleted(bool tracking)
+{
+    auto startTime = std::chrono::steady_clock::now();
+    const auto timeout = std::chrono::seconds(5);
+    while (true)
+    {
+        // Wait
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (std::chrono::steady_clock::now() - startTime > timeout)
+        {
+            //DEBUGDEVICE(m_Device.getDeviceName(), INDI::Logger::DBG_WARNING, "waitForTrackingCompleted timeout");  
+            break; // timeout
+        }
+        else
+        {
+            auto trackStateCheck = m_Device.getSwitch("TELESCOPE_TRACK_STATE");
+            if (trackStateCheck)
+            {
+                if (trackStateCheck[tracking ? 0 : 1].getState() == ISS_ON)
+                {
+                    // tracking true: tracking is now on
+                    // tracking false: tracking is now off                  
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, httplib::Response &res)
@@ -2636,7 +2665,7 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
                                 switchProperty[1].setState(ISS_ON);
                                 // Request to send the switch to the device
                                 requestNewSwitch (switchProperty);
-                                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                                waitForTrackingCompleted(false);
                             }
                         }
                     }
@@ -2667,7 +2696,7 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
                             switchProperty[0].setState(ISS_ON);
                             // Request to send the switch to the device
                             requestNewSwitch(switchProperty);
-                            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                            waitForTrackingCompleted(true);
                             // Request to send again the rate to the device, after tracking reenabled
                             requestNewNumber(numberProperty);                            
                         } 
