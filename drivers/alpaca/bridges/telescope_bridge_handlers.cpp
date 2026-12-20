@@ -906,7 +906,7 @@ void TelescopeBridge::handleSlewing(const httplib::Request &req, httplib::Respon
 {
     INDI_UNUSED(req);
     std::lock_guard<std::mutex> lock(m_Mutex);
-    sendResponseValue(res, m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing);
+    sendResponseValue(res, m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking  || m_IsGoingHome);
 }
 
 void TelescopeBridge::handleTracking(const httplib::Request &req, httplib::Response &res)
@@ -1216,6 +1216,7 @@ void TelescopeBridge::handlePark(const httplib::Request &req, httplib::Response 
             switchProperty[0].setState(ISS_ON);
             // Request to send the switch to the device
             requestNewSwitch(switchProperty);
+            m_IsParking=true;
             success = true;
         }
     }
@@ -1250,7 +1251,7 @@ void TelescopeBridge::handleFindHome(const httplib::Request &req, httplib::Respo
                 switchProperty.reset();
                 switchProperty[i].setState(ISS_ON);
                 requestNewSwitch(switchProperty);
-                m_IsEqCoordsSlewing=true;
+                m_IsGoingHome=true;
                 success = true;
             }
             sendResponseStatus(res, success, success ? "" : "Failed to send to home telescope");  
@@ -1608,7 +1609,7 @@ bool TelescopeBridge::SlewToTargetAsync(std::string &msg)
         auto eqCoord = m_Device.getNumber("EQUATORIAL_EOD_COORD");
         if (coordSet && eqCoord)
         {
-
+        
             // Set to TRACK mode
             INDI::PropertySwitch switchProperty(coordSet);
             switchProperty.reset();
@@ -2350,6 +2351,7 @@ void TelescopeBridge::handleSetTracking(const httplib::Request &req, httplib::Re
             switchProperty[tracking ? 0 : 1].setState(ISS_ON);
             // Request to send the switch to the device
             requestNewSwitch(switchProperty);
+            waitForTrackingCompleted(tracking);
             success = true;
         }
     }
@@ -2576,7 +2578,8 @@ void TelescopeBridge::waitForTrackingCompleted(bool tracking)
                 if (trackStateCheck[tracking ? 0 : 1].getState() == ISS_ON)
                 {
                     // tracking true: tracking is now on
-                    // tracking false: tracking is now off                  
+                    // tracking false: tracking is now off  
+                    m_IsTracking=tracking;                
                     break;
                 }
             }

@@ -273,6 +273,9 @@ void TelescopeBridge::updateProperty(INDI::Property property)
         }     
     }
 
+    // Reset IsGoingHome
+    if (m_IsGoingHome) if (isAtHome()) m_IsGoingHome=false;
+
     // Update telescope state based on property updates
     if (property.isNameMatch("EQUATORIAL_EOD_COORD"))
     {      
@@ -332,6 +335,7 @@ void TelescopeBridge::updateProperty(INDI::Property property)
         // Update park state
         INDI::PropertySwitch switchProperty(property);
         m_IsParked = switchProperty[0].getState() == ISS_ON;
+        if (m_IsParking && m_IsParked) m_IsParking=false;
         DEBUGFDEVICE(m_Device.getDeviceName(), INDI::Logger::DBG_DEBUG, "Updated park state: %s",
                      m_IsParked ? "PARKED" : "UNPARKED");
     }
