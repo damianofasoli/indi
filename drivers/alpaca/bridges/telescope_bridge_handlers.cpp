@@ -142,7 +142,7 @@ bool TelescopeBridge::isAtHome() {
             result = checkAZ && checkDEC; 
         }
         else {
-            result = checkDEC && !m_IsEqCoordsSlewing; // check also slewing (FindHome case) for stable (but not known) RA
+            result = checkDEC && !m_IsEqCoordsSlewing; // we are checking also slewing (FindHome case) for stable (but not known) RA
         }
     }
     else {
@@ -1005,6 +1005,7 @@ void TelescopeBridge::handleTrackingRate(const httplib::Request &req, httplib::R
                     switchProperty[j].setState(ISS_ON);
                     // Request to send the switch to the device
                     requestNewSwitch(switchProperty);
+                    waitForTrackModeCompleted(j);
                     success = true;
                 }
             } 
@@ -1017,6 +1018,7 @@ void TelescopeBridge::handleTrackingRate(const httplib::Request &req, httplib::R
         int tracking_rate = 0; // fallback, Alpaca driveSidereal
         auto trackModeSw = m_Device.getSwitch("TELESCOPE_TRACK_MODE");
         if (trackModeSw) {
+            std::lock_guard<std::mutex> lock(m_Mutex);
             for (auto &wvs: trackModeSw) {
                 if (wvs.isNameMatch("TRACK_SIDEREAL")) {
                     if (wvs.getState()==ISS_ON) {
@@ -1049,6 +1051,7 @@ void TelescopeBridge::handleTrackingRate(const httplib::Request &req, httplib::R
                     }
                 }
             }
+            m_TrackingRateAlpaca = tracking_rate;
         }
         sendResponseValue(res, tracking_rate);
     }
@@ -1251,6 +1254,7 @@ void TelescopeBridge::handleFindHome(const httplib::Request &req, httplib::Respo
                 switchProperty.reset();
                 switchProperty[i].setState(ISS_ON);
                 requestNewSwitch(switchProperty);
+                m_IsEqCoordsSlewing=true; // needed for isAtHome
                 m_IsGoingHome=true;
                 success = true;
             }
@@ -2439,6 +2443,14 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
             return;
         }
         
+        {
+            std::lock_guard<std::mutex> lock(m_Mutex);
+            if (m_TrackingRateAlpaca!=0) {                
+                sendResponseStatus(res, false, "Right ascension rate can be set only in sidereal tracking mode",1035);  // InvalidOperationException
+                return;
+            }   
+        }
+
         // Convert RightAscensionRate value to double
         double raRate = std::stod(formData["RightAscensionRate"]);
 
@@ -2447,7 +2459,6 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
         if (trackModeSw) {
 
             bool doSetCustomTrack = false;
-            bool throwException = true;
             int j0=-1;
             for (auto &wvs0 :trackModeSw) {
                 j0++;
@@ -2455,22 +2466,11 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
                 if (wvs0.isNameMatch("TRACK_SIDEREAL")) {
                     if (switchProperty[j0].getState()==ISS_ON) {
                         doSetCustomTrack=true;
-                        throwException=false;
                         break;
                     }
                 }
-                else if (wvs0.isNameMatch("TRACK_CUSTOM")) {
-                    if (switchProperty[j0].getState()==ISS_ON) {
-                        throwException=false;
-                        break;
-                    }
-                } 
             }
-            if (throwException) {
-                sendResponseStatus(res, false, "Right ascension rate can be set only in sidereal tracking mode",1035);  // InvalidOperationException
-                return;
-            }            
-
+         
             int j=-1;
             for (auto &wvs :trackModeSw) {
                 j++;
@@ -2502,6 +2502,7 @@ void TelescopeBridge::handleSetRightAscensionRate(const httplib::Request &req, h
                         switchProperty.reset();
                         switchProperty[j].setState(ISS_ON);
                         requestNewSwitch(switchProperty);
+                        waitForTrackModeCompleted(j);
                     }
 
                     auto trackRate = m_Device.getNumber("TELESCOPE_TRACK_RATE");
@@ -2587,6 +2588,34 @@ void TelescopeBridge::waitForTrackingCompleted(bool tracking)
     }
 }
 
+void TelescopeBridge::waitForTrackModeCompleted(int trackMode)
+{
+    auto startTime = std::chrono::steady_clock::now();
+    const auto timeout = std::chrono::seconds(5);
+    while (true)
+    {
+        // Wait
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (std::chrono::steady_clock::now() - startTime > timeout)
+        {
+            //DEBUGDEVICE(m_Device.getDeviceName(), INDI::Logger::DBG_WARNING, "waitForTrackModeCompleted timeout");  
+            break; // timeout
+        }
+        else
+        {
+            auto trackModeCheck = m_Device.getSwitch("TELESCOPE_TRACK_MODE");
+            if (trackModeCheck)
+            {
+                if (trackModeCheck[trackMode].getState() == ISS_ON)
+                {
+                    // track mode is now on           
+                    break;
+                }
+            }
+        }
+    }
+}
+
 void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, httplib::Response &res)
 {
     bool success = false;
@@ -2603,6 +2632,14 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
             return;
         }
 
+        {
+            std::lock_guard<std::mutex> lock(m_Mutex);
+            if (m_TrackingRateAlpaca!=0){
+                sendResponseStatus(res, false, "Declination rate can be set only in sidereal tracking mode",1035);  // InvalidOperationException
+                return;
+            }        
+        }
+        
         // Convert DeclinationRate value to double
         double decRate = std::stod(formData["DeclinationRate"]);
 
@@ -2611,7 +2648,6 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
         if (trackModeSw) {
 
             bool doSetCustomTrack = false;
-            bool throwException = true;
             int j0=-1;
             for (auto &wvs0 :trackModeSw) {
                 j0++;
@@ -2619,20 +2655,9 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
                 if (wvs0.isNameMatch("TRACK_SIDEREAL")) {
                     if (switchProperty[j0].getState()==ISS_ON) {
                         doSetCustomTrack=true;
-                        throwException=false;
                         break;
                     }
                 }
-                else if (wvs0.isNameMatch("TRACK_CUSTOM")) {
-                    if (switchProperty[j0].getState()==ISS_ON) {
-                        throwException=false;
-                        break;
-                    }
-                } 
-            }
-            if (throwException) {
-                sendResponseStatus(res, false, "Declination rate can be set only in sidereal tracking mode",1035);  // InvalidOperationException
-                return;
             }
 
             int j=-1;
@@ -2678,6 +2703,7 @@ void TelescopeBridge::handleSetDeclinationRate(const httplib::Request &req, http
                         switchProperty.reset();
                         switchProperty[j].setState(ISS_ON);
                         requestNewSwitch(switchProperty);
+                        waitForTrackModeCompleted(j);
                     }
 
                     auto trackRate = m_Device.getNumber("TELESCOPE_TRACK_RATE");

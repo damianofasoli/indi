@@ -136,6 +136,7 @@ class TelescopeBridge : public IDeviceBridge
         void handleSetPark(const httplib::Request &req, httplib::Response &res);
         void handleSetRightAscensionRate(const httplib::Request &req, httplib::Response &res);
         void waitForTrackingCompleted(bool tracking);
+        void waitForTrackModeCompleted(int trackMode);
         void handleSetTracking(const httplib::Request &req, httplib::Response &res);
         void handleSetUTCDate(const httplib::Request &req, httplib::Response &res);
         void handleSlewToAltAz(const httplib::Request &req, httplib::Response &res);
@@ -192,6 +193,7 @@ class TelescopeBridge : public IDeviceBridge
         double m_CurrentAZ {0}, m_CurrentALT {0};
         bool m_IsTargetRASet {false};
         bool m_IsTargetDecSet {false};        
+        int m_TrackingRateAlpaca {0};
         double m_RightAscensionRate {0}, m_DeclinationRate {0};
         bool m_RightAscensionRateSign, m_DeclinationRateSign; // to be set when m_RightAscensionRate and m_DeclinationRate change with no zero values
         bool m_RigthAscesionRateSignInitDone {false}, m_DeclinationRateSignInitDone {false};
