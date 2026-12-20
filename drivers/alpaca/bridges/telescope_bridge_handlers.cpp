@@ -879,7 +879,7 @@ void TelescopeBridge::handleDeviceState(const httplib::Request &req, httplib::Re
     stateValArray.push_back(
     {
         {"Name", "Slewing"}, 
-        {"Value", m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing}
+        {"Value", m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking  || m_IsGoingHome}
     });
     stateValArray.push_back(
     {
@@ -1995,7 +1995,7 @@ void TelescopeBridge::handlePulseGuide(const httplib::Request &req, httplib::Res
     else if(!m_IsTracking) {
         sendResponseStatus(res,false,"Pulse guide failed because telescope is not tracking",1035); // InvalidOperationException
     }
-    else if(m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing) {
+    else if(m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking  || m_IsGoingHome) {
         sendResponseStatus(res,false,"Pulse guide failed because telescope is slewing",1035); // InvalidOperationException
     }
     else {        
