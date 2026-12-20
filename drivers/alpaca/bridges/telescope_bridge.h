@@ -201,7 +201,6 @@ class TelescopeBridge : public IDeviceBridge
         bool m_IsTracking {false};
         bool m_IsParked {false};
         bool m_IsParking {false};
-        bool m_IsGoingHome {false};
         bool m_IsEqCoordsSlewing {false};
         bool m_IsHoCoordsSlewing {false};
         bool m_IsMotionSlewing {false};   

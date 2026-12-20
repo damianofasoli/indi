@@ -879,7 +879,7 @@ void TelescopeBridge::handleDeviceState(const httplib::Request &req, httplib::Re
     stateValArray.push_back(
     {
         {"Name", "Slewing"}, 
-        {"Value", m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking  || m_IsGoingHome}
+        {"Value", m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking}
     });
     stateValArray.push_back(
     {
@@ -906,7 +906,7 @@ void TelescopeBridge::handleSlewing(const httplib::Request &req, httplib::Respon
 {
     INDI_UNUSED(req);
     std::lock_guard<std::mutex> lock(m_Mutex);
-    sendResponseValue(res, m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking  || m_IsGoingHome);
+    sendResponseValue(res, m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking);
 }
 
 void TelescopeBridge::handleTracking(const httplib::Request &req, httplib::Response &res)
@@ -1255,7 +1255,6 @@ void TelescopeBridge::handleFindHome(const httplib::Request &req, httplib::Respo
                 switchProperty[i].setState(ISS_ON);
                 requestNewSwitch(switchProperty);
                 m_IsEqCoordsSlewing=true; // needed for isAtHome
-                m_IsGoingHome=true;
                 success = true;
             }
             sendResponseStatus(res, success, success ? "" : "Failed to send to home telescope");  
@@ -1995,7 +1994,7 @@ void TelescopeBridge::handlePulseGuide(const httplib::Request &req, httplib::Res
     else if(!m_IsTracking) {
         sendResponseStatus(res,false,"Pulse guide failed because telescope is not tracking",1035); // InvalidOperationException
     }
-    else if(m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking  || m_IsGoingHome) {
+    else if(m_IsMotionSlewing || m_IsEqCoordsSlewing || m_IsHoCoordsSlewing || m_IsParking) {
         sendResponseStatus(res,false,"Pulse guide failed because telescope is slewing",1035); // InvalidOperationException
     }
     else {        

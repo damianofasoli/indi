@@ -273,9 +273,6 @@ void TelescopeBridge::updateProperty(INDI::Property property)
         }     
     }
 
-    // Reset IsGoingHome
-    if (m_IsGoingHome) if (isAtHome()) m_IsGoingHome=false;
-
     // Update telescope state based on property updates
     if (property.isNameMatch("EQUATORIAL_EOD_COORD"))
     {      
